@@ -12,9 +12,13 @@ def hs6(code):
 
 def market(hs,origin,dest,years,flow='X'):
     reporter,partner=(origin,dest) if flow=='X' else (dest,origin)
-    r=requests.get(BASE,params={'reporterCode':int(reporter),'partnerCode':int(partner),'period':','.join(map(str,years)),'cmdCode':hs6(hs),'flowCode':flow,'partner2Code':0,'customsCode':'C00','motCode':0,'maxRecords':500},timeout=35)
-    r.raise_for_status(); payload=r.json(); rows=payload.get('data')
-    if not isinstance(rows,list): raise ValueError('Comtrade geçerli veri listesi döndürmedi.')
+    rows=[]
+    for year in years:
+        r=requests.get(BASE,params={'reporterCode':int(reporter),'partnerCode':int(partner),'period':str(year),'cmdCode':hs6(hs),'flowCode':flow,'partner2Code':0,'customsCode':'C00','motCode':0,'maxRecords':500},timeout=35)
+        r.raise_for_status()
+        payload=r.json(); batch=payload.get('data')
+        if not isinstance(batch,list): raise ValueError('Comtrade geçerli veri listesi döndürmedi.')
+        rows.extend(batch)
     out=pd.DataFrame(rows).reindex(columns=['period','reporterDesc','partnerDesc','cmdCode','cmdDesc','primaryValue','netWgt','isNetWgtEstimated','flowCode'])
     out=out.rename(columns={'period':'year','primaryValue':'value_usd','netWgt':'net_kg'})
     for c in ['value_usd','net_kg']: out[c]=pd.to_numeric(out[c],errors='coerce')

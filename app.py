@@ -36,8 +36,17 @@ if run:
         ys=list(range(years[0],years[1]+1)); errors=[]; markets={}; df=normalize(pd.DataFrame(columns=COLS))
         with st.spinner('Kaynaklar sorgulanıyor…'):
             for f in (['X','M'] if mirror else ['X']):
-                try: markets[f]=cached_market(h,cs[origin].numeric,cs[dest].numeric,tuple(ys),f)
-                except Exception as e: errors.append(f'Comtrade {f}: {type(e).__name__} — veri alınamadı.')
+                parts=[]
+                for year in ys:
+                    try:
+                        part=cached_market(h,cs[origin].numeric,cs[dest].numeric,(year,),f)
+                        if part.empty: errors.append(f'Comtrade {f} / {year}: kayıt dönmedi; sıfır ticaret anlamına gelmez.')
+                        parts.append(part)
+                    except requests.HTTPError as e:
+                        status=e.response.status_code if e.response is not None else 'bilinmiyor'
+                        errors.append(f'Comtrade {f} / {year}: HTTP {status} — veri alınamadı.')
+                    except Exception as e: errors.append(f'Comtrade {f} / {year}: {type(e).__name__} — veri alınamadı.')
+                if parts: markets[f]=pd.concat(parts,ignore_index=True)
             try:
                 if upload is not None:
                     raw=pd.read_csv(upload,dtype=str,keep_default_na=False) if upload.name.lower().endswith('.csv') else pd.read_excel(upload,dtype=str,keep_default_na=False)
